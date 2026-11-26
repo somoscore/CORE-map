@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa de Expansión · CORE</title>
+<link rel="icon" type="image/x-icon" href="logo.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@700&family=Roboto:wght@300;400;500;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+<style>
+#btn-modo-admin { opacity: .35; font-size: 10px; }
+#btn-modo-admin:hover { opacity: .8; }
+
+:root {
+  --orange:  #FF5C33;
+  --dark:    #333333;
+  --mid:     #474747;
+  --grey:    #9DA5A8;
+  --light:   #C9D1D3;
+  --white:   #FFFFFF;
+  --bg:      #1a1a1a;
+  --bg2:     #242424;
+  --bg3:     #2e2e2e;
+  --border:  rgba(255,255,255,0.08);
+  --text:    #F0EEEA;
+  --muted:   #9DA5A8;
+  --font:    'Roboto', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* HEADER */
+header {
+  background: #111111;
+  border-bottom: 2px solid var(--orange);
+  padding: 0 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  gap: 1rem;
+  flex-shrink: 0;
+  z-index: 1000;
+}
+.header-left { display: flex; align-items: center; gap: 1.25rem; }
+.logo-text {
+  font-family: 'Poppins', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: white;
+  letter-spacing: .05em;
+  line-height: 1;
+}
+.header-divider { width: 1px; height: 24px; background: rgba(255,255,255,0.15); }
+.header-title {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--muted);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.header-title strong { color: var(--white); font-weight: 500; }
+.header-right { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+
+.region-tabs { display: flex; gap: .4rem; flex-shrink: 0; }
+.region-tab {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: .45rem 1rem;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.region-tab:hover { border-color: var(--orange); color: var(--light); }
+.region-tab.active { background: var(--orange); border-color: var(--orange); color: white; }
+
+#region-loader {
+  position: absolute;
+  inset: 0;
+  background: rgba(17,17,17,0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  font-size: 13px;
+  color: var(--text);
+  letter-spacing: .05em;
+}
+#region-loader .box {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+#region-loader .spinner {
+  width: 16px; height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--orange);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* LAYOUT */
+main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+/* SIDEBAR */
+#sidebar {
+  width: 300px;
+  flex-shrink: 0;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 1.25rem;
+}
+.panel {
+  margin-bottom: 1.5rem;
+}
+.panel-title {
+  font-family: 'Poppins', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin-bottom: .75rem;
+}
+.panel-title.collapsible-header {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  margin-bottom: 0;
+}
+.collapse-arrow { transition: transform .2s; font-size: 10px; flex-shrink: 0; }
+.panel-body { display: none; margin-top: .6rem; }
+
+.sidebar-tabs {
+  display: flex;
+  gap: .4rem;
+  margin-bottom: 1.1rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: .1rem;
+}
+.sidebar-tab {
+  flex: 1;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  padding: .5rem .3rem;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+.sidebar-tab:hover { color: var(--light); }
+.sidebar-tab.active { color: var(--orange); border-bottom-color: var(--orange); }
+.layer-item {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .5rem .6rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .15s;
+}
+.layer-item:hover { background: var(--bg3); }
+.layer-item input[type="checkbox"] {
+  accent-color: var(--orange);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.layer-item label {
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  flex: 1;
+}
+.layer-item .swatch {
+  width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0;
+}
+
+.legend-box {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: .75rem .9rem;
+  margin-top: .5rem;
+  display: none;
+}
+.legend-box.show { display: block; }
+.legend-row { display: flex; align-items: center; gap: .5rem; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.legend-row:last-child { margin-bottom: 0; }
+.legend-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+
+.stat-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: .75rem .9rem;
+  margin-bottom: .6rem;
+}
+.stat-num {
+  font-family: 'Poppins', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--white);
+}
+.stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  margin-top: 2px;
+}
+
+/* MAP */
+#map-wrap { flex: 1; position: relative; }
+#map { width: 100%; height: 100%; background: #ddd; }
+
+#btn-mini-mapa {
+  position: absolute;
+  bottom: 44px;
+  right: 12px;
+  z-index: 900;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: rgba(17,17,17,0.65);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s, color .15s;
+}
+#btn-mini-mapa:hover { background: rgba(255,92,51,0.85); color: white; }
+
+#data-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(17,17,17,0.85);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+  padding: .4rem 1rem;
+  z-index: 500;
+  pointer-events: none;
+}
+#data-footer b { color: var(--light); font-weight: 500; }
+
+.leaflet-popup-content-wrapper {
+  background: var(--bg2);
+  color: var(--text);
+  border-radius: 8px;
+}
+.leaflet-popup-tip { background: var(--bg2); }
+.popup-title {
+  font-family: 'Poppins', sans-serif;
+  font-weight: 600;
+  color: var(--orange);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.popup-row { font-size: 12px; color: var(--light); margin-bottom: 2px; }
+.popup-row b { color: var(--white); }
+
+.leaflet-tooltip {
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: .4rem .6rem;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+.leaflet-tooltip-top:before { border-top-color: var(--bg2); }
+.leaflet-tooltip-bottom:before { border-bottom-color: var(--bg2); }
+.leaflet-tooltip-left:before { border-left-color: var(--bg2); }
+.leaflet-tooltip-right:before { border-right-color: var(--bg2); }
+
+.addr-result-item {
+  padding: .45rem .55rem;
+  font-size: 11.5px;
+  color: var(--light);
+  background: var(--bg3);
+  border-radius: 5px;
+  margin-bottom: 4px;
+  cursor: pointer;
+  transition: background .15s;
+  line-height: 1.3;
+}
+.addr-result-item:hover { background: var(--mid); color: var(--white); }
+
+.addr-pin-item {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .4rem .55rem;
+  font-size: 11.5px;
+  color: var(--light);
+  background: var(--bg3);
+  border-radius: 5px;
+  margin-bottom: 4px;
+}
+.addr-pin-item .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #FF3D9A; flex-shrink: 0;
+}
+.addr-pin-item .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.addr-pin-item .remove-pin {
+  cursor: pointer; color: var(--muted); font-size: 14px; line-height: 1; padding: 0 .2rem;
+}
+.addr-pin-item .remove-pin:hover { color: var(--orange); }
+
+#btn-medir.active {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: white;
+}
+.dist-label {
+  background: rgba(17,17,17,0.9);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: .2rem .45rem;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dist-label.warning { color: #FF6B6B; border-color: #FF3D3D; }
+
+.detectar-barrio-box {
+  font-size: 12px;
+  color: var(--text);
+  line-height: 1.5;
+  margin-top: .5rem;
+  min-height: 0;
+  transition: all .15s;
+}
+.detectar-barrio-box:not(:empty) {
+  background: rgba(255,92,51,0.12);
+  border: 1px solid var(--orange);
+  border-radius: 8px;
+  padding: .6rem .7rem;
+  font-weight: 500;
+}
+
+.barrio-sugerencia-item {
+  padding: .5rem .6rem;
+  font-size: 12px;
+  color: var(--light);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.barrio-sugerencia-item:hover { background: var(--mid); color: var(--white); }
+.barrio-sugerencia-item .grupo-tag {
+  font-size: 9.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.barrio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  background: rgba(255,92,51,0.15);
+  border: 1px solid var(--orange);
+  color: var(--light);
+  padding: .25rem .5rem;
+  border-radius: 20px;
+  font-size: 11px;
+}
+.barrio-chip .quitar-chip {
+  cursor: pointer;
+  color: var(--orange);
+  font-weight: 700;
+  line-height: 1;
+}
+.barrio-chip .quitar-chip:hover { color: white; }
+
+.btn-sumar-busqueda {
+  display: inline-block;
+  background: var(--orange);
+  color: white;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: .4rem .8rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .15s, transform .1s;
+}
+.btn-sumar-busqueda:hover { background: #ff7a52; }
+.btn-sumar-busqueda:active { transform: scale(0.97); }
+
+.zona-label {
+  background: rgba(167,139,250,0.15);
+  color: #E9E1FF;
+  border: 1px solid #A78BFA;
+  border-radius: 4px;
+  padding: .15rem .5rem;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.leaflet-tooltip.zona-label:before { display: none; }
+
+.tool-btn-full {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: .5rem .6rem;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.tool-btn-full:hover { background: var(--mid); }
+.tool-btn-full.active { background: var(--orange); border-color: var(--orange); color: white; }
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .4rem;
+}
+.tool-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: .45rem .3rem;
+  border-radius: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+  text-align: center;
+  transition: background .15s, border-color .15s;
+}
+.tool-btn:hover { background: var(--mid); }
+.tool-btn.active { background: var(--orange); border-color: var(--orange); color: white; }
+
+/* CORE marker (divIcon, fixed pixel size regardless of zoom) */
+.core-marker { background: transparent; border: none; }
+.core-marker-circle {
+  border: 2px solid rgba(0,0,0,0.45);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+.core-marker-circle img {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* scrollbar */
+#sidebar::-webkit-scrollbar { width: 6px; }
+#sidebar::-webkit-scrollbar-thumb { background: var(--mid); border-radius: 3px; }
+
+@media (max-width: 800px) {
+  #sidebar { width: 220px; }
+  .header-title { display: none; }
+}
+.solo-admin { display: none; }
+body.modo-admin-activo .solo-admin { display: block; }
+body.modo-admin-activo .solo-normal { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <span class="logo-text">CORE</span>
+    <div class="header-divider"></div>
+    <div class="header-title"><strong>Mapa</strong> de Expansión &amp; Análisis de Mercado</div>
+  </div>
+  <div class="region-tabs">
+    <button class="region-tab active" data-region="amba">AMBA</button>
+    <button class="region-tab" data-region="rosario">Rosario</button>
+    <button class="region-tab" data-region="cordoba">Córdoba</button>
+  </div>
+</header>
+
+<main>
+  <aside id="sidebar">
+
+    <div class="sidebar-tabs">
+      <button class="sidebar-tab active" data-tab="analisis">Análisis</button>
+      <button class="sidebar-tab" data-tab="busqueda">Búsqueda</button>
+    </div>
+
+    <div id="tab-content-analisis" class="tab-content">
+
+    <div class="panel">
+      <div class="panel-title">Buscar dirección</div>
+      <div style="display:flex; gap:.4rem;">
+        <input id="addr-search-input" type="text" placeholder="Ej: Santa Fe 3390, CABA"
+          style="flex:1; background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:.5rem .6rem; border-radius:6px; font-size:12px; outline:none;">
+        <button id="addr-search-btn" style="background:var(--orange); border:none; color:white; padding:.5rem .8rem; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">Buscar</button>
+      </div>
+      <div id="addr-search-results" style="margin-top:.4rem;"></div>
+      <div id="addr-pins-list" style="margin-top:.6rem;"></div>
+      <button id="btn-clear-pins" style="display:none; width:100%; background:transparent; border:1px solid var(--border); color:var(--muted); padding:.4rem .6rem; border-radius:6px; font-size:11px; cursor:pointer; margin-top:.5rem;">
+        Borrar todos los pines
+      </button>
+    </div>
+
+    <button id="btn-reset-layers" style="width:100%; background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:.6rem .8rem; border-radius:8px; font-size:12px; font-weight:500; letter-spacing:.03em; cursor:pointer; margin-bottom:1.25rem; transition: background .15s, border-color .15s;" onmouseover="this.style.background='var(--mid)'" onmouseout="this.style.background='var(--bg3)'">
+      ↺ Apagar todas las capas
+    </button>
+
+    <div class="panel solo-admin">
+      <div class="panel-title" id="toggle-zonas-admin" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; user-select:none;">
+        <span>Zonas (admin)</span>
+        <span id="zonas-admin-arrow" style="transition: transform .2s; font-size:10px;">▼</span>
+      </div>
+
+      <div id="zonas-admin-body" style="display:none; margin-top:.6rem;">
+
+        <!-- Medir distancia (admin) -->
+        <button id="btn-medir-admin" class="tool-btn-full">Medir distancia (A→B)</button>
+        <div id="medir-status-admin" style="font-size:10.5px; color:var(--muted); margin-top:.35rem; line-height:1.35;"></div>
+        <button id="btn-clear-medicion-admin" class="tool-btn-full" style="display:none; margin-top:.35rem;">Borrar medición</button>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:.6rem 0;">
+
+        <!-- Radio personalizado (admin) -->
+        <button id="btn-radio-admin" class="tool-btn-full">Radio personalizado</button>
+        <div id="radio-status-admin" style="font-size:10.5px; color:var(--muted); margin-top:.35rem; line-height:1.35;"></div>
+        <button id="btn-clear-radios-admin" class="tool-btn-full" style="display:none; margin-top:.35rem;">Borrar radios</button>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:.6rem 0;">
+
+        <!-- Dibujo de zonas: sincronizado (no cache local) -->
+        <div class="layer-item" style="padding-left:0;">
+          <input type="checkbox" id="chk-zonas-admin" checked>
+          <label for="chk-zonas-admin">Mostrar zonas (admin)</label>
+        </div>
+        <div class="tool-grid" style="margin-top:.5rem;">
+          <button id="btn-dibujar-admin" class="tool-btn">Dibujar zona</button>
+          <button id="btn-editar-admin" class="tool-btn">Editar formas</button>
+          <button id="btn-exportar-admin" class="tool-btn">Exportar</button>
+          <button id="btn-importar-admin" class="tool-btn">Importar</button>
+        </div>
+        <input type="file" id="input-importar-admin" accept=".geojson,.json" style="display:none;">
+        <div id="dibujo-admin-status" style="font-size:10.5px; color:var(--muted); margin-top:.4rem; line-height:1.35;"></div>
+        <div style="font-size:10px; color:var(--muted); line-height:1.4; margin-top:.5rem;">
+          Esto se guarda para todos los que entren en modo admin (no es local a este navegador).
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:.6rem 0;">
+
+        <!-- Contorno de barrios (espejo del checkbox normal) -->
+        <div class="layer-item" id="item-contorno-barrios-admin" style="padding-left:0;">
+          <input type="checkbox" id="chk-contorno-barrios-admin">
+          <span class="swatch" style="background:transparent; border:1.5px solid #E9E1FF; border-radius:2px;"></span>
+          <label for="chk-contorno-barrios-admin">Contorno de barrios (CABA + partidos Zona Norte)</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel solo-normal">
+      <div class="panel-title" id="toggle-herramientas" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; user-select:none;">
+        <span>Herramientas</span>
+        <span id="herramientas-arrow" style="transition: transform .2s; font-size:10px;">▼</span>
+      </div>
+
+      <div id="herramientas-body" style="display:none; margin-top:.6rem;">
+
+        <!-- Medir distancia -->
+        <button id="btn-medir" class="tool-btn-full">Medir distancia (A→B)</button>
+        <div id="medir-status" style="font-size:10.5px; color:var(--muted); margin-top:.35rem; line-height:1.35;"></div>
+        <button id="btn-clear-medicion" class="tool-btn-full" style="display:none; margin-top:.35rem;">Borrar medición</button>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:.6rem 0;">
+
+        <!-- Radio personalizado -->
+        <button id="btn-radio" class="tool-btn-full">Radio personalizado</button>
+        <div id="radio-status" style="font-size:10.5px; color:var(--muted); margin-top:.35rem; line-height:1.35;"></div>
+        <button id="btn-clear-radios" class="tool-btn-full" style="display:none; margin-top:.35rem;">Borrar radios</button>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:.6rem 0;">
+
+        <!-- Dibujo de zonas -->
+        <div class="layer-item" style="padding-left:0;">
+          <input type="checkbox" id="chk-zonas-dibujadas" checked>
+          <span class="swatch" style="background:#A78BFA;"></span>
+          <label for="chk-zonas-dibujadas">Mostrar zonas dibujadas</label>
+        </div>
+        <div class="tool-grid" style="margin-top:.5rem;">
+          <button id="btn-dibujar" class="tool-btn">Dibujar zona</button>
+          <button id="btn-editar-dibujos" class="tool-btn">Editar formas</button>
+          <button id="btn-exportar-dibujos" class="tool-btn">Exportar</button>
+          <button id="btn-importar-dibujos" class="tool-btn">Importar</button>
+        </div>
+        <input type="file" id="input-importar-dibujos" accept=".geojson,.json" style="display:none;">
+        <div id="dibujo-status" style="font-size:10.5px; color:var(--muted); margin-top:.4rem; line-height:1.35;"></div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:.6rem 0;">
+
+        <!-- Contorno de barrios -->
+        <div class="layer-item" id="item-contorno-barrios" style="padding-left:0;">
+          <input type="checkbox" id="chk-contorno-barrios">
+          <span class="swatch" style="background:transparent; border:1.5px solid #E9E1FF; border-radius:2px;"></span>
+          <label for="chk-contorno-barrios">Contorno de barrios (CABA + partidos Zona Norte)</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-sedes-core">
+      <div class="panel-title collapsible-header" data-target="body-sedes-core">
+        <span>Sedes CORE</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-sedes-core">
+        <div class="layer-item">
+          <input type="checkbox" id="chk-core" checked>
+          <label for="chk-core">Sedes propias</label>
+        </div>
+        <div class="legend-box show" style="margin-top:.5rem;">
+          <div class="legend-row"><span class="legend-swatch" style="background:#FF5C33;"></span>Indoor (CORE)</div>
+          <div class="legend-row"><span class="legend-swatch" style="background:#6B2A1A;"></span>Indoor + Pilates</div>
+          <div class="legend-row"><span class="legend-swatch" style="background:#C4A482;"></span>Indoor + Pilates + Yoga</div>
+        </div>
+        <div class="layer-item" style="margin-top:.3rem;">
+          <input type="checkbox" id="chk-radio10km">
+          <span class="swatch" style="background:transparent; border:2px solid #FF5C33; border-radius:50%;"></span>
+          <label for="chk-radio10km">Radio de 1km por sede</label>
+        </div>
+        <div class="layer-item solo-admin" style="margin-top:.3rem;">
+          <input type="checkbox" id="chk-saturacion">
+          <span class="swatch" style="background:linear-gradient(90deg,#FCA35D,#B71C1C);"></span>
+          <label for="chk-saturacion">Saturación (solapamiento 1km)</label>
+        </div>
+        <div id="legend-saturacion" class="legend-box solo-admin" style="margin-top:.5rem;">
+          <div class="legend-row"><span class="legend-swatch" style="background:#FCA35D;"></span>1 sede cerca</div>
+          <div class="legend-row"><span class="legend-swatch" style="background:#FF7A3D;"></span>2 sedes se superponen</div>
+          <div class="legend-row"><span class="legend-swatch" style="background:#FF3D3D;"></span>3 sedes se superponen</div>
+          <div class="legend-row"><span class="legend-swatch" style="background:#B71C1C;"></span>4+ sedes — zona saturada</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title collapsible-header" data-target="body-zonas">
+        <span>Zonas potenciales</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-zonas">
+        <div class="layer-item">
+          <input type="checkbox" id="chk-zonaspotenciales">
+          <span class="swatch" style="background:#00E0A4;"></span>
+          <label for="chk-zonaspotenciales">Oportunidades de apertura</label>
+        </div>
+        <div class="legend-box show" style="margin-top:.5rem;">
+          <div class="legend-row"><span class="legend-swatch" style="background:#00E0A4;"></span>Muy buena</div>
+          <div class="legend-row"><span class="legend-swatch" style="background:#3FA86B;"></span>Buena</div>
+          <div class="legend-row"><span class="legend-swatch" style="background:#B7D98A;"></span>Moderada</div>
+          <div class="legend-row" style="color:var(--muted); font-size:11px; line-height:1.4; margin-top:4px;">
+            Poder adquisitivo alto/medio-alto/medio, densidad en el tercio superior y riesgo bajo-medio, sin barrios populares. El poder adquisitivo medio actúa como techo: nunca supera "Moderada", aunque densidad y riesgo sean ideales.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel solo-admin">
+      <div class="panel-title collapsible-header" data-target="body-heatmap">
+        <span>Mapa de calor</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-heatmap">
+        <div class="layer-item">
+          <input type="checkbox" id="chk-heatmap">
+          <span class="swatch" style="background:radial-gradient(circle, #FF3D3D, transparent);"></span>
+          <label for="chk-heatmap">Densidad</label>
+        </div>
+        <button id="btn-cargar-heatmap" class="tool-btn-full" style="margin-top:.5rem;">Cargar CSV / GeoJSON</button>
+        <input type="file" id="input-heatmap" accept=".csv,.geojson,.json" style="display:none;">
+        <div id="heatmap-status" style="font-size:10.5px; color:var(--muted); margin-top:.4rem; line-height:1.35;"></div>
+        <button id="btn-quitar-heatmap" class="tool-btn-full" style="display:none; margin-top:.35rem;">Quitar capa cargada</button>
+
+        <div id="heatmap-filtro-sucursales" style="display:none; margin-top:.6rem;"></div>
+
+        <div id="heatmap-controles" style="display:none; margin-top:.6rem;">
+          <div style="font-size:10.5px; color:var(--muted); margin-bottom:.2rem;">Radio: <span id="heatmap-radio-val">8</span>px</div>
+          <input type="range" id="heatmap-radio" min="8" max="60" value="8" style="width:100%; accent-color:var(--orange);">
+          <div style="font-size:10.5px; color:var(--muted); margin:.4rem 0 .2rem;">Difuminado: <span id="heatmap-blur-val">4</span>px</div>
+          <input type="range" id="heatmap-blur" min="2" max="40" value="4" style="width:100%; accent-color:var(--orange);">
+        </div>
+
+        <div style="font-size:10px; color:var(--muted); line-height:1.4; margin-top:.5rem;">
+          CSV: columnas <code>lat</code>/<code>lon</code>, opcional <code>peso</code>.
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title collapsible-header" data-target="body-competencia">
+        <span>Competencia</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-competencia">
+        <div class="layer-item">
+          <input type="checkbox" id="chk-deportivos">
+          <span class="swatch" style="background:#4C9AFF;"></span>
+          <label for="chk-deportivos">Establecimientos deportivos</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title collapsible-header" data-target="body-socioeconomico">
+        <span>Contexto socioeconómico</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-socioeconomico">
+        <div class="layer-item">
+          <input type="checkbox" id="chk-poder">
+          <span class="swatch" style="background:linear-gradient(90deg,#2E7DFF,#D9483A);"></span>
+          <label for="chk-poder">Poder adquisitivo (estrato)</label>
+        </div>
+        <div id="legend-poder" class="legend-box"></div>
+
+        <div class="layer-item">
+          <input type="checkbox" id="chk-densidad">
+          <span class="swatch" style="background:#E0A526;"></span>
+          <label for="chk-densidad">Densidad poblacional</label>
+        </div>
+        <div id="legend-densidad" class="legend-box"></div>
+
+        <div class="layer-item">
+          <input type="checkbox" id="chk-riesgo">
+          <span class="swatch" style="background:#D9483A;"></span>
+          <label for="chk-riesgo">Riesgo de exclusión</label>
+        </div>
+        <div id="legend-riesgo" class="legend-box"></div>
+
+        <div class="layer-item">
+          <input type="checkbox" id="chk-barrios">
+          <span class="swatch" style="background:#7A4A22;"></span>
+          <label for="chk-barrios">Barrios populares</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title collapsible-header" data-target="body-transporte">
+        <span>Transporte</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-transporte">
+        <div class="layer-item">
+          <input type="checkbox" id="chk-transporte">
+          <span class="swatch" style="background:linear-gradient(90deg,#C9EABB,#0B3D0B);"></span>
+          <label for="chk-transporte">Uso de colectivo 2024 (zonal)</label>
+        </div>
+        <div id="legend-transporte" class="legend-box"></div>
+
+        <div class="layer-item">
+          <input type="checkbox" id="chk-tren">
+          <span class="swatch" style="background:#4CE0AF;"></span>
+          <label for="chk-tren">Estaciones de tren</label>
+        </div>
+
+        <div class="layer-item">
+          <input type="checkbox" id="chk-omnibus">
+          <span class="swatch" style="background:#B04CE0;"></span>
+          <label for="chk-omnibus">Terminales de ómnibus</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title collapsible-header" data-target="body-educacion">
+        <span>Educación</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-educacion">
+        <div class="layer-item">
+          <input type="checkbox" id="chk-universidades">
+          <span class="swatch" style="background:#F2C744;"></span>
+          <label for="chk-universidades">Universidades</label>
+        </div>
+        <div class="layer-item">
+          <input type="checkbox" id="chk-edusuperior">
+          <span class="swatch" style="background:#4C7AE0;"></span>
+          <label for="chk-edusuperior">Educación superior no universitaria</label>
+        </div>
+      </div>
+    </div>
+
+    </div><!-- /tab-content-analisis -->
+
+    <div id="tab-content-busqueda" class="tab-content" style="display:none;">
+
+    <div class="panel">
+      <div class="panel-title collapsible-header" data-target="body-buscar-portales">
+        <span>Buscar en portales</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-buscar-portales">
+
+        <button id="btn-detectar-barrio-busqueda" class="tool-btn-full">Detectar barrio (click en el mapa)</button>
+        <div id="detectar-barrio-status-busqueda" class="detectar-barrio-box"></div>
+
+        <div style="display:flex; gap:.5rem; margin-bottom:.6rem; margin-top:.7rem;">
+          <input id="portal-precio-max" type="text" inputmode="numeric" placeholder="Precio máx (ARS)" style="width:60%; background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:.4rem .5rem; border-radius:6px; font-size:12px;">
+          <input id="portal-m2-min" type="number" placeholder="m² mín" style="width:40%; background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:.4rem .5rem; border-radius:6px; font-size:12px;">
+        </div>
+
+        <div style="position:relative; margin-bottom:.5rem;">
+          <input id="barrio-buscar" type="text" placeholder="Buscar barrio..." autocomplete="off"
+            style="width:100%; background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:.5rem .6rem; border-radius:6px; font-size:12px; outline:none;">
+          <div id="barrio-sugerencias" style="display:none; position:absolute; top:100%; left:0; right:0; margin-top:2px; background:var(--bg3); border:1px solid var(--border); border-radius:6px; max-height:200px; overflow-y:auto; z-index:50; box-shadow:0 4px 12px rgba(0,0,0,0.4);"></div>
+        </div>
+
+        <div style="display:flex; gap:.4rem; margin-bottom:.5rem;">
+          <button id="btn-barrios-todos-caba" class="tool-btn" style="flex:1; font-size:10px;">+ Toda CABA</button>
+          <button id="btn-barrios-todos-zn" class="tool-btn" style="flex:1; font-size:10px;">+ Toda Zona Norte</button>
+          <button id="btn-barrios-ninguno" class="tool-btn" style="flex:1; font-size:10px;">Vaciar</button>
+        </div>
+
+        <div id="barrios-chips" style="display:flex; flex-wrap:wrap; gap:.35rem; min-height:24px;"></div>
+
+        <div id="portal-status" style="font-size:10.5px; color:var(--muted); margin-top:.5rem; line-height:1.35;"></div>
+
+        <div class="tool-grid" style="margin-top:.6rem; grid-template-columns:1fr;">
+          <button id="btn-buscar-zonaprop" class="tool-btn-full">Buscar en Zonaprop</button>
+          <button id="btn-buscar-argenprop" class="tool-btn-full" style="margin-top:.4rem;">Buscar en Argenprop</button>
+          <button id="btn-buscar-ml" class="tool-btn-full" style="margin-top:.4rem;">Buscar en MercadoLibre</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel solo-admin">
+      <div class="panel-title collapsible-header" data-target="body-locales">
+        <span>Locales comerciales</span>
+        <span class="collapse-arrow">▼</span>
+      </div>
+      <div class="panel-body" id="body-locales">
+        <div class="layer-item">
+          <input type="checkbox" id="chk-locales" checked>
+          <span class="swatch" style="background:#FFD23F;"></span>
+          <label for="chk-locales">Locales cargados (scraper)</label>
+        </div>
+        <button id="btn-cargar-locales" class="tool-btn-full" style="margin-top:.5rem;">Cargar GeoJSON</button>
+        <input type="file" id="input-locales" accept=".geojson,.json" style="display:none;">
+        <div id="locales-status" style="font-size:10.5px; color:var(--muted); margin-top:.4rem; line-height:1.35;"></div>
+        <button id="btn-quitar-locales" class="tool-btn-full" style="display:none; margin-top:.35rem;">Quitar capa cargada</button>
+      </div>
+    </div>
+
+    </div><!-- /tab-content-busqueda -->
+
+    <div style="text-align:center; margin-top:1.5rem; padding-bottom:.5rem;">
+      <button id="btn-modo-admin" class="solo-normal" style="background:none; border:none; color:var(--muted); cursor:pointer; letter-spacing:.05em;">· modo admin ·</button>
+      <button id="btn-salir-modo-admin" class="solo-admin" style="background:var(--bg3); border:1px solid var(--border); color:var(--text); cursor:pointer; padding:.5rem .8rem; border-radius:8px; font-size:12px;">↩ Volver a modo externo</button>
+    </div>
+
+  </aside>
+
+  <div id="map-wrap">
+    <div id="map"></div>
+    <div id="region-loader"><div class="box"><div class="spinner"></div>Cargando datos de la región…</div></div>
+    <button id="btn-mini-mapa" title="Abrir mini-mapa flotante (para usar mientras navegás otra página)">⧉</button>
+    <div id="data-footer">
+      Datos: Censo INDEC 2022 (densidad, poder adquisitivo, riesgo de exclusión) · RENABAP (barrios populares) · Transporte público (AMBA: BA Data, día hábil 2024 · Rosario/Córdoba: fuente 2021) · IGN (estaciones, universidades) · OpenStreetMap (competencia) — <b>pueden desactualizarse con el tiempo, verificar antes de decisiones de apertura.</b>
+    </div>
+  </div>
+</main>
+
+<div id="zona-nombre-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:3000; align-items:center; justify-content:center;">
+  <div style="background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:1.25rem; width:320px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
+    <div id="zona-nombre-titulo" style="font-family:'Poppins',sans-serif; font-weight:600; color:var(--orange); font-size:14px; margin-bottom:.7rem;">Nombre de la zona</div>
+    <textarea id="zona-nombre-input" rows="3" placeholder="Ej: Vacante&#10;Villa Urquiza" style="width:100%; background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:.6rem; border-radius:6px; font-size:13px; font-family:inherit; resize:vertical; outline:none;"></textarea>
+    <div style="font-size:10.5px; color:var(--muted); margin-top:.4rem;">Apretá Enter dentro del cuadro para bajar de renglón.</div>
+    <div style="display:flex; gap:.5rem; margin-top:1rem;">
+      <button id="zona-nombre-cancelar" style="flex:1; background:transparent; border:1px solid var(--border); color:var(--muted); padding:.5rem; border-radius:6px; font-size:12px; cursor:pointer;">Cancelar</button>
+      <button id="zona-nombre-guardar" style="flex:1; background:var(--orange); border:none; color:white; padding:.5rem; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="modo-admin-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:3000; align-items:center; justify-content:center;">
+  <div style="background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:1.25rem; width:300px; box-shadow:0 8px 24px rgba(0,0,0,0.5);">
+    <div style="font-family:'Poppins',sans-serif; font-weight:600; color:var(--orange); font-size:14px; margin-bottom:.7rem;">Modo admin</div>
+    <input id="modo-admin-input" type="password" placeholder="Contraseña" style="width:100%; background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:.6rem; border-radius:6px; font-size:13px; font-family:inherit; outline:none;">
+    <div id="modo-admin-error" style="font-size:11px; color:#FF3D3D; margin-top:.4rem; min-height:14px;"></div>
+    <div style="display:flex; gap:.5rem; margin-top:.8rem;">
+      <button id="modo-admin-cancelar" style="flex:1; background:transparent; border:1px solid var(--border); color:var(--muted); padding:.5rem; border-radius:6px; font-size:12px; cursor:pointer;">Cancelar</button>
+      <button id="modo-admin-entrar" style="flex:1; background:var(--orange); border:none; color:white; padding:.5rem; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">Entrar</button>
+    </div>
+  </div>
+</div>
+
+<script src="logo_data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
