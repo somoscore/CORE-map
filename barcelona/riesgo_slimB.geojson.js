@@ -1,0 +1,1 @@
+window.DATA_RIESGO_B = {"type":"FeatureCollection","features":[]};

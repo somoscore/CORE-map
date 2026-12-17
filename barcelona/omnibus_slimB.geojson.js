@@ -1,0 +1,1 @@
+window.DATA_OMNIBUS_B = {"type":"FeatureCollection","features":[]};

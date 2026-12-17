@@ -1,0 +1,1 @@
+window.DATA_TREN_B = {"type":"FeatureCollection","features":[]};
