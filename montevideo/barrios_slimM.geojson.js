@@ -1,0 +1,1 @@
+window.DATA_BARRIOS_M = {"type":"FeatureCollection","features":[]};

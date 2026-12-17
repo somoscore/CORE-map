@@ -1,0 +1,1 @@
+window.DATA_UNIVERSIDADES_M = {"type":"FeatureCollection","features":[]};

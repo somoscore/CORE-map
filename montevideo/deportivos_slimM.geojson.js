@@ -1,0 +1,1 @@
+window.DATA_DEPORTIVOS_M = {"type":"FeatureCollection","features":[]};

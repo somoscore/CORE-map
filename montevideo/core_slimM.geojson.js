@@ -1,0 +1,1 @@
+window.DATA_CORE_M = {"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-56.147667952744236,-34.90949310436057]},"properties":{"sede":"POCITOS","direccion":"Gabriel Pereira 3192","modelo":"CORE","core":0,"pilates":0,"yoga":0,"total":0}}]};
