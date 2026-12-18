@@ -1,0 +1,1 @@
+window.DATA_CORE_B = {"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[2.1589644002466897,41.3885670986293]},"properties":{"sede":"EIXAMPLE","direccion":"Calle de Aribau 57","modelo":"CORE","tipo":"Franquicia","core":0,"pilates":0,"yoga":0,"total":0}}]};

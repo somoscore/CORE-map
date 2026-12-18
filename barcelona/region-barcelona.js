@@ -8,15 +8,15 @@
   REGIONS.barcelona = {
     label: 'Barcelona',
     center: [41.395, 2.165], zoom: 13,
-    hasCore: false,
+    hasCore: true,
     files: [
-      'densidad_slimB', 'poder_slimB', 'riesgo_slimB', 'barrios_slimB', 'deportivos_slimB',
+      'densidad_slimB', 'poder_slimB', 'riesgo_slimB', 'barrios_slimB', 'core_slimB', 'deportivos_slimB',
       'transporte_slimB', 'tren_slimB', 'omnibus_slimB', 'universidades_slimB', 'edusuperior_slimB',
       'zonas_potenciales_slimB', 'barris_bcn_slimB'
     ].map(f => `${D}${f}.geojson.js`),
     vars: {
       densidad: 'DATA_DENSIDAD_B', poder: 'DATA_PODER_B', riesgo: 'DATA_RIESGO_B', barrios: 'DATA_BARRIOS_B',
-      deportivos: 'DATA_DEPORTIVOS_B', transporte: 'DATA_TRANSPORTE_B',
+      core: 'DATA_CORE_B', deportivos: 'DATA_DEPORTIVOS_B', transporte: 'DATA_TRANSPORTE_B',
       tren: 'DATA_TREN_B', omnibus: 'DATA_OMNIBUS_B', universidades: 'DATA_UNIVERSIDADES_B',
       edusuperior: 'DATA_EDUSUPERIOR_B', zonaspotenciales: 'DATA_ZONAS_POTENCIALES_B',
       barriosLimites: 'DATA_BARRIS_BCN_LIMITES'
@@ -69,7 +69,7 @@
     <b>Densidad:</b> habitantes/km² por sección censal (Padrón 1-1-2026, Ajuntament de Barcelona).<br>
     <b>Poder adquisitivo:</b> renta disponible de los hogares por persona 2023 por sección censal (Idescat + INE). Las clases son relativas a Barcelona: alta = 10 % de secciones con más renta (≥ 36.500 €), media-alta = siguiente 20 % (≥ 28.000 €), media = siguiente 30 % (≥ 23.700 €).<br>
     <b>Zonas potenciales:</b> renta media o mejor + densidad por encima de la mediana de la ciudad. Puntaje = densidad + renta.<br>
-    Sin datos todavía: riesgo, competencia, transporte, universidades. Sin sedes CORE cargadas.
+    Sin datos todavía: riesgo, competencia, transporte, universidades.
     <span id="aviso-barcelona-cerrar" style="position:absolute; top:4px; right:8px; cursor:pointer; color:#999;">×</span>`;
   (document.getElementById('map-wrap') || document.body).appendChild(aviso);
   aviso.querySelector('#aviso-barcelona-cerrar').addEventListener('click', () => { aviso.style.display = 'none'; aviso.dataset.cerrado = '1'; });
