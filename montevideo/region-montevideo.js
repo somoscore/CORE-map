@@ -78,7 +78,6 @@
   // Seguimos la región activa mirando qué pestaña quedó marcada.
   // La leyenda de densidad de app.js está en habitantes por radio (Argentina): en Montevideo la cambiamos.
   const legendDens = document.getElementById('legend-densidad');
-  let legendOriginal = null;
   const legendUY = [['#D9483A', '≥ 17.000 hab/km²'], ['#E0763A', '12.000 – 17.000'], ['#E0A526', '9.000 – 12.000'], ['#E8D06B', '5.000 – 9.000'], ['#F5EFC9', '< 5.000']]
     .map(([c, l]) => `<div class="legend-row"><span class="legend-swatch" style="background:${c}"></span>${l}</div>`).join('');
   function sync() {
@@ -87,8 +86,12 @@
     const enMvd = window.currentRegionKeyMVD === 'montevideo';
     aviso.style.display = (enMvd && !aviso.dataset.cerrado) ? 'block' : 'none';
     if (legendDens) {
-      if (enMvd) { if (legendOriginal === null) legendOriginal = legendDens.innerHTML; legendDens.innerHTML = legendUY; }
-      else if (legendOriginal !== null) { legendDens.innerHTML = legendOriginal; legendOriginal = null; }
+      if (enMvd) {
+        if (!legendDens.dataset.region) window.__legendDensAR = legendDens.innerHTML;
+        legendDens.innerHTML = legendUY; legendDens.dataset.region = 'montevideo';
+      } else if (legendDens.dataset.region === 'montevideo') {
+        legendDens.innerHTML = window.__legendDensAR || ''; delete legendDens.dataset.region;
+      }
     }
   }
   document.querySelectorAll('.region-tab').forEach(t => new MutationObserver(sync).observe(t, { attributes: true, attributeFilter: ['class'] }));
