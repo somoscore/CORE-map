@@ -1,0 +1,1 @@
+window.DATA_EDUSUPERIOR_MD = {"type":"FeatureCollection","features":[]};
